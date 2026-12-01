@@ -1,0 +1,1 @@
+{"description":"Ember Isle — an original 2D top-down survival game (make.fun best-survival-game-20261130-2200 entry)","engines":{"node":">=22"},"name":"ember-isle","private":true,"scripts":{"build":"mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts","serve":"node serve.ts"},"type":"module","version":"1.0.0"}

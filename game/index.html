@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Isle — a survival game</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #10141f; height: 100%; overflow: hidden; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f2ede3; }
+  #wrap { position: relative; width: 1280px; height: 800px; margin: 0 auto; }
+  canvas { display: block; width: 1280px; height: 800px; background: #1d4e6b; }
+
+  /* --- HUD --- */
+  .hud { position: absolute; pointer-events: none; z-index: 5; }
+  #topbar { top: 12px; left: 12px; right: 12px; display: flex; gap: 12px; align-items: flex-start; }
+  .bars { display: flex; flex-direction: column; gap: 6px; width: 260px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; }
+  .bar-label { width: 52px; font-size: 13px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+  .bar-outer { flex: 1; height: 16px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; overflow: hidden; }
+  .bar-inner { height: 100%; width: 100%; transition: width 0.2s; }
+  #hp-bar { background: #e05252; }
+  #hunger-bar { background: #e0a32e; }
+  #clock { margin-left: auto; text-align: right; }
+  #clock-text { font-size: 18px; font-weight: 800; text-shadow: 0 1px 3px #000; }
+  #clock-track { width: 180px; height: 8px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.35); border-radius: 4px; margin-top: 4px; margin-left: auto; overflow: hidden; }
+  #clock-fill { height: 100%; width: 28%; background: linear-gradient(90deg, #ffd23e, #ff7b24); }
+  #score { font-size: 13px; text-shadow: 0 1px 2px #000; margin-top: 3px; }
+  #objective { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 600; background: rgba(0,0,0,0.5); padding: 6px 14px; border-radius: 16px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  #hotbar { bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+  .slot { width: 104px; height: 52px; background: rgba(0,0,0,0.55); border: 2px solid rgba(255,255,255,0.35); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+  .slot b { font-size: 13px; }
+  .slot span { font-size: 13px; color: #ffd27d; }
+  .slot em { position: absolute; top: 2px; right: 6px; font-style: normal; font-size: 11px; color: #9be15d; }
+  #toast { bottom: 78px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.65); padding: 8px 16px; border-radius: 16px; font-size: 14px; opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+  .hud button { pointer-events: auto; }
+  #corner-btns { top: 12px; right: 12px; display: none; }
+  #mute-btn { background: rgba(0,0,0,0.55); color: #f2ede3; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+  #craft-btn { position: absolute; right: 12px; bottom: 12px; z-index: 6; background: #2e7d32; color: #fff; border: 2px solid #9be15d; border-radius: 10px; padding: 10px 16px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  #craft-btn:hover { background: #388e3c; }
+
+  /* --- Crafting panel --- */
+  #craft-panel { position: absolute; right: 12px; bottom: 70px; width: 330px; background: rgba(16,20,31,0.92); border: 2px solid #9be15d; border-radius: 12px; padding: 12px; z-index: 7; }
+  #craft-panel h2 { font-size: 16px; margin-bottom: 8px; }
+  .recipe { display: block; width: 100%; text-align: left; background: #22304a; color: #f2ede3; border: 1px solid #4a6b8a; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; }
+  .recipe:hover { background: #2c3f5e; }
+  .recipe.cant { opacity: 0.45; }
+  .recipe b { font-size: 14px; display: block; }
+  .recipe span { font-size: 13px; color: #ffd27d; display: block; }
+  .recipe i { font-size: 12px; color: #c8d2e0; display: block; font-style: normal; }
+  .recipe small { font-size: 11px; color: #9be15d; display: block; }
+  .craft-hint { font-size: 12px; color: #c8d2e0; }
+
+  /* --- Screens --- */
+  .screen { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(8, 12, 24, 0.72); }
+  .screen h1 { font-size: 56px; letter-spacing: 2px; color: #ffb347; text-shadow: 0 3px 0 #7a3c00, 0 6px 18px #000; }
+  .screen h2 { font-size: 30px; color: #ffb347; margin-bottom: 10px; }
+  .screen p { font-size: 16px; line-height: 1.6; max-width: 560px; color: #e8e2d4; }
+  .screen .keys { font-size: 14px; background: rgba(255,255,255,0.08); border-radius: 10px; padding: 12px 18px; margin: 16px 0; line-height: 1.9; text-align: left; }
+  .screen .keys b { color: #ffd27d; }
+  .big-btn { pointer-events: auto; background: #e07b24; color: #fff; border: none; border-radius: 12px; padding: 14px 42px; font-size: 20px; font-weight: 800; cursor: pointer; margin-top: 10px; box-shadow: 0 4px 0 #7a3c00; }
+  .big-btn:hover { background: #f08c2e; }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #7a3c00; }
+  .ghost-btn { pointer-events: auto; background: transparent; color: #c8d2e0; border: 1px solid #5a6b8a; border-radius: 10px; padding: 9px 20px; font-size: 14px; cursor: pointer; margin-top: 12px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="800"></canvas>
+
+  <div class="hud" id="topbar">
+    <div class="bars">
+      <div class="bar-row"><span class="bar-label" id="hp-text">HP 100</span><div class="bar-outer"><div class="bar-inner" id="hp-bar"></div></div></div>
+      <div class="bar-row"><span class="bar-label" id="hunger-text">Food 100</span><div class="bar-outer"><div class="bar-inner" id="hunger-bar"></div></div></div>
+    </div>
+    <div id="clock">
+      <div id="clock-text">Day 1 ☀️ 12:00</div>
+      <div id="clock-track"><div id="clock-fill"></div></div>
+      <div id="score"></div>
+    </div>
+  </div>
+  <div class="hud" id="objective"></div>
+  <div class="hud" id="hotbar">
+    <div class="slot" id="slot-0"></div>
+    <div class="slot" id="slot-1"></div>
+    <div class="slot" id="slot-2"></div>
+    <div class="slot" id="slot-3"></div>
+    <div class="slot" id="slot-4"></div>
+    <div class="slot" id="slot-5"></div>
+  </div>
+  <div class="hud" id="toast"></div>
+  <div class="hud" id="corner-btns"><button id="mute-btn">🔊 Sound on</button></div>
+  <button id="craft-btn">Craft [B]</button>
+  <div id="craft-panel" class="hidden"></div>
+
+  <div class="screen" id="start-screen">
+    <h1>🔥 EMBER ISLE 🔥</h1>
+    <p>Shipwrecked on a wild island. Gather by day, build by dusk, and keep the fire
+    burning — because when the sun goes down, the ember wolves come out to hunt.</p>
+    <div class="keys">
+      <b>WASD / Arrows</b> — move &nbsp;·&nbsp; <b>Shift</b> — sprint<br>
+      <b>Hold E</b> — chop trees, mine rocks, pick berries<br>
+      <b>Space / Click</b> — swing the hatchet<br>
+      <b>B</b> — craft &amp; backpack &nbsp;·&nbsp; <b>F</b> — cook a berry at a campfire<br>
+      <b>4</b> — eat a berry &nbsp;·&nbsp; <b>5</b> — eat a cooked berry &nbsp;·&nbsp; <b>6</b> — torch<br>
+      <b>P / Esc</b> — pause &nbsp;·&nbsp; <b>H</b> — help
+    </div>
+    <button class="big-btn" id="start-btn">Start surviving</button>
+    <button class="ghost-btn" id="help-btn">How to play</button>
+  </div>
+
+  <div class="screen hidden" id="help-screen">
+    <h2>How to survive</h2>
+    <p>Chop trees for wood and mine rocks for stone. Pick berries to eat, and cook them
+    at a campfire for twice the food. Build a campfire before night: its light keeps the
+    ember wolves at bay. A shelter heals you while you rest beside it, and spike traps
+    wound wolves that step on them. Hunger falls all the time — starve and your health
+    drains. Each dawn you survive, more wolves come the next night.</p>
+    <button class="big-btn" id="help-close">Got it</button>
+  </div>
+
+  <div class="screen hidden" id="pause-screen">
+    <h2>Paused</h2>
+    <p>The island waits for you.</p>
+    <button class="big-btn" id="resume-btn">Resume</button>
+    <button class="ghost-btn" id="restart-btn">Restart</button>
+  </div>
+
+  <div class="screen hidden" id="gameover-screen">
+    <h2>The island claims another</h2>
+    <p id="over-days"></p>
+    <p id="over-best"></p>
+    <button class="big-btn" id="restart-btn2">Try again</button>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
